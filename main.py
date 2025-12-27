@@ -16,47 +16,87 @@ llm = ChatGoogleGenerativeAI(
     google_api_key=os.getenv("GOOGLE_API_KEY")
 )
 
-# 3. Create the Tool "The Native CrewAI Way"
-# This avoids the Pydantic validation errors by using CrewAI's own BaseTool
+# --- TOOLS ---
+
 class JobSearchTool(BaseTool):
     name: str = "JobSearchTool"
-    description: str = "Search the web for job postings. Useful for finding company names and URLs."
+    description: str = "Search the web for job postings."
 
     def _run(self, query: str) -> str:
-        # We initialize the search engine here to avoid connection issues
         search_engine = DuckDuckGoSearchRun()
         return search_engine.run(query)
 
-# Instantiate the tool
-search_tool = JobSearchTool()
+class FileReadTool(BaseTool):
+    name: str = "FileReadTool"
+    description: str = "Reads the content of a file. Input should be the file path."
 
-# 4. Define the Agent
+    def _run(self, file_path: str) -> str:
+        try:
+            with open(file_path, 'r', encoding='utf-8') as file:
+                return file.read()
+        except Exception as e:
+            return f"Error reading file: {str(e)}"
+
+search_tool = JobSearchTool()
+file_tool = FileReadTool()
+
+# --- AGENTS ---
+
+# Agent 1: The Scout
 scout_agent = Agent(
     role='Senior Job Researcher',
-    goal='Find 3 recent, relevant job postings for a Junior Python Developer.',
-    backstory="""You are an expert tech recruiter. You are known for finding 
-    hidden job opportunities. You prefer recent postings from the last week.
-    You ignore spammy listings and focus on quality companies.""",
-    tools=[search_tool],  # Now passing a native CrewAI tool
+    goal='Find recent job postings.',
+    backstory="You are an expert tech recruiter. You ignore spam and focus on quality.",
+    tools=[search_tool],
     llm=llm,
     verbose=True
 )
 
-# 5. Define the Task
+# Agent 2: The Profiler (NEW)
+profiler_agent = Agent(
+    role='Personal Career Coach',
+    goal='Analyze if a job is a good fit for the candidate.',
+    backstory="""You are a brutally honest career coach. 
+    You read the candidate's resume and the job description.
+    You only recommend applying if the match score is above 70%.
+    You highlight missing skills that are critical.""",
+    tools=[file_tool],
+    llm=llm,
+    verbose=True
+)
+
+# --- TASKS ---
+
+# Task 1: Search
 search_task = Task(
     description="""
     Search for "Junior Python Developer remote jobs December 2025". 
     Find at least 3 distinct job listings.
-    Include the Company Name, Job Title, and a URL if found.
+    Return the Company Name, Role, and a short description for each.
     """,
-    expected_output="A list of 3 job postings with Company, Role, and URL.",
+    expected_output="A list of 3 job postings.",
     agent=scout_agent
 )
 
-# 6. Run the Crew
+# Task 2: Analyze (NEW)
+analysis_task = Task(
+    description="""
+    1. Read the candidate's resume from 'my_resume.txt'.
+    2. Compare the resume against the 3 jobs found in the previous task.
+    3. For each job, calculate a Match Score (0-100).
+    4. Provide a 'Decision': APPLY or SKIP.
+    5. List 'Missing Skills' for each job.
+    """,
+    expected_output="A structured analysis of the jobs with Match Scores and Decisions.",
+    agent=profiler_agent,
+    context=[search_task] # This passes the Scout's results to the Profiler
+)
+
+# --- CREW ---
+
 career_crew = Crew(
-    agents=[scout_agent],
-    tasks=[search_task],
+    agents=[scout_agent, profiler_agent],
+    tasks=[search_task, analysis_task],
     verbose=True
 )
 
@@ -64,6 +104,6 @@ print("### STARTING CAREERFLOW AGENT ###")
 result = career_crew.kickoff()
 
 print("\n\n########################")
-print("## FINAL RESULT BELOW ##")
+print("## FINAL ANALYSIS ##")
 print("########################\n")
 print(result)

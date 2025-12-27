@@ -1,0 +1,64 @@
+Aakif S
++91 6381966648 | aakifsulthan@gmail.com | linkedin.com/in/aakif-s | github.com/aakifsaf
+
+Summary
+
+Backend developer with experience in Django, REST API development, and database management
+(PostgresSQL, MySQL). Proficient in designing secure and efficient web applications. Skilled in implementing
+authentication protocols (JWT, OAuth2.0). Focused on improving system performance and contributing to
+open-source projects.
+
+Education
+
+Syed Ammal Engineering College Ramanathapuram, Tamilnadu
+Bachelor of Engineering in Computer Science and Engineering Aug 2023 – May 2027(expected)
+
+Experience
+
+Backend Developer Intern Nov 2024 – Present
+
+Unityr Tech Labs Ramanathapuram, Tamilnadu
+• Tech Stack: Django, Django REST Framework, PostgreSQL
+• Engineered a scalable REST API using Django REST Framework, enhancing data processing efficiency by 30%.
+• Designed and optimized database schemas and queries in PostgreSQL, reducing latency through indexing and query
+optimization.
+• Integrated JWT authentication and OAuth 2.0, fortifying user data protection and access control.
+• Implemented role-based access control (RBAC), reducing security vulnerabilities by 50% and enforcing strict
+permission-based access.
+• Collaborated with frontend teams to integrate APIs, troubleshoot issues, and optimize data exchange between
+client and server.
+• Enhanced log monitoring and debugging by integrating structured logging tools, improving issue detection and
+response time.
+• Resolved critical API bottlenecks by profiling and optimizing database queries, reducing query execution time by
+40%.
+
+Projects
+
+Freelance Collaboration Platform API | Python, Django, DRF, Git, PostgreSQL Nov 2024 – Dec 2024
+• Architected a robust and scalable backend infrastructure to support real-time freelancer-client interactions.
+• Built a responsive job listing and bidding system, enabling freelancers to submit proposals and clients to evaluate
+applications efficiently.
+• Optimized database queries by 40%, reducing average API response time from 600ms to 360ms.
+• Integrated payment processing with Razorpay API, facilitating seamless and secure transactions between
+freelancers and clients.
+• Created a review and rating system for freelancers and clients, improving trust and platform engagement.
+• Secured API endpoints using OAuth 2.0 and JWT authentication, preventing unauthorized access and protecting
+user data.
+• Completed a role-based access control system, ensuring accurate permission levels for 4 user types: admins,
+freelancers, startups, and clients.
+
+Certifications
+
+Python Django Tutorial | SkillUP | 2025
+Web Development Professional Certification | MTF Institute | 2024
+Python Fundamentals | Great Learning Academy | 2024
+Data Science Foundations | Great Learning Academy | 2024
+Data Analytics | Warriors Way | 2024
+PowerBI Micro Course | Skill Course | 2024
+
+Technical Skills
+
+Languages: Java, Python, C, SQL (PostgresSQL, MySQL), JavaScript, HTML/CSS
+Frameworks: Django, Django REST Framework
+Developer Tools: Git, VS Code, PyCharm, IntelliJ, Eclipse
+Libraries: pandas, NumPy, Matplotlib, JWT, OAuth 2.0
