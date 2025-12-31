@@ -1,7 +1,7 @@
 
 # 🚀 CareerFlow: Autonomous Job Application Agent
 
-**CareerFlow** is an autonomous AI agent system that automates the tedious process of job hunting. It employs a multi-agent architecture to scout for jobs on ATS platforms, analyze resume fit, and draft hyper-personalized emails directly in the user's Gmail—complete with PDF attachments.
+**CareerFlow** is an autonomous AI agent system that automates the tedious process of job hunting. It employs a multi-agent architecture to scout for jobs on ATS platforms, analyze resume fit, and draft hyper-personalized emails directly in the user's Gmail—complete with PDF attachments. It also features a passive monitoring agent to watch for interview invites.
 
 > **"Sleep while your Agent hunts."**
 
@@ -14,6 +14,8 @@
 -   **🧠 PDF Resume Profiler:** Reads your actual `resume.pdf`, extracts skills, and calculates a 0-100% Match Score against the job description.
     
 -   **✍️ Ghostwriter Engine:** Drafts emails in the **First Person** ("I applied...") using a "Hook-Value-Ask" framework.
+
+-   * **📬 Inbox Watcher:** A passive agent that scans your inbox for keywords (e.g., "Interview", "Schedule") and alerts you on the dashboard.
     
 -   **📧 Gmail API Integration:** Creates real drafts in your Gmail account and automatically attaches your PDF resume.
     
@@ -35,6 +37,7 @@ CareerFlow utilizes **CrewAI** to orchestrate three specialized agents that comm
  | **Scout** | Job Data Miner | DuckDuckGo Search | JSON Object (Company, Role, Email, URL) | 
  | **Profiler** | Career Strategist | PDF Reader (PyPDF) | JSON Object (Status, Match Score, Hook Sentence) | 
  | **Writer** | Ghostwriter | Gmail API (Drafts) | Gmail Draft ID |
+ | **Monitor** | Inbox Watcher | Gmail API (Read-Only) | Alerts & Interview Invites |
 
 ### 2. The Tech Stack
 
@@ -135,15 +138,21 @@ streamlit run app.py
 
 ```
 
-### 3. Deploy Agents
+### 3. Deploy Agents (Tab 1: Run Agents)
 
-1.  Open the browser link (usually `http://localhost:8501`).
-    
-2.  Enter your target role (e.g., `Junior Python Developer`).
-    
-3.  Select Batch Size (1-5 jobs).
-    
-4.  Click **🚀 DEPLOY SQUAD**.
+1. Enter your target role (e.g., `Junior Python Developer`).
+
+2. Select Batch Size (1-5 jobs).
+
+3. Click **🚀 DEPLOY SQUAD**.
+
+### 4. Monitor Inbox (Tab 2: Inbox Watcher)
+
+1. Switch to the "Inbox Monitor" tab.
+
+2. Click **🔄 Scan for Interviews**.
+
+3. The agent will list any emails containing "Interview", "Schedule", or "Assignment".
     
 
 ----------
