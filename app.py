@@ -4,6 +4,21 @@ import signal
 import threading
 import sys
 from pypdf import PdfReader
+import time
+from langchain_core.callbacks import BaseCallbackHandler
+
+class StreamlitCallback(BaseCallbackHandler):
+    def __init__(self, container):
+        self.container = container
+        self.text = ""
+
+    def on_tool_start(self, serialized, input_str, **kwargs):
+        self.text += f"🔧 **Tool Used:** {serialized.get('name')}\n"
+        self.container.info(self.text)
+        
+    def on_agent_action(self, action, **kwargs):
+        self.text += f"🤖 **Thinking:** {action.log[:100]}...\n"
+        self.container.info(self.text)
 
 # --- NUCLEAR FIX FOR SIGNAL ERROR ---
 # This block prevents the "ValueError: signal only works in main thread" crash.
@@ -82,12 +97,12 @@ with st.sidebar:
         st.markdown('<div class="status-badge status-err">● resume.pdf Missing!</div>', unsafe_allow_html=True)
         st.error("Please add 'resume.pdf' to the project folder.")
 
-    search_query = st.text_input("Target Role", value="Python Developer internship")
+    search_query = st.text_input("Target Role", value="Python Developer")
     st.markdown("---")
     st.caption("v4.3 Stable | Signal Patch Active")
 
 # --- CORE LOGIC ---
-def run_careerflow_crew(query):
+def run_careerflow_crew(query, output_container):
     load_dotenv()
     
     # 1. Setup Brain
@@ -104,74 +119,136 @@ def run_careerflow_crew(query):
     file_tool = PDFReadTool()
     
     # 3. Setup Agents
+# 1. SCOUT: The "Sniper"
+    # We give it a "Research" goal, not just a "Search" goal.
     scout = Agent(
-        role='Headhunter',
-        goal=f'Find a high-quality job for: {query}',
-        backstory="You search for jobs and prioritize finding a direct email.",
-        tools=[search_tool],
-        llm=llm,
-        verbose=True
-    )
-    
+            role='Job Data Miner',
+            goal='Extract structured job data from DIRECT company application pages.',
+            backstory="""You are a specialized crawler. You ignore generic job boards (LinkedIn, Indeed, Glassdoor).
+            You ONLY look for direct recruitment pages hosted on ATS platforms like Greenhouse, Lever, Ashby, or Workable.
+            
+            You do not speak. You do not write paragraphs.
+            You take search results and convert them into a single valid JSON object.
+            
+            CRITICAL: If you cannot find a specific recruiter email, set the "email" field to "insert_email@example.com".
+            """,
+            tools=[search_tool], 
+            llm=llm,
+            verbose=True,
+            max_iter=3,          
+            max_execution_time=50,  
+            handle_parsing_errors=True,
+            cache=True
+        )
+
+    # 2. PROFILER: The "Resume Doctor"
+    # It now extracts specific keywords to make the email sound smart.
     profiler = Agent(
-        role='Career Strategist',
-        goal='Ensure the candidate is qualified before applying.',
-        backstory="""You are a strict gatekeeper. You read the resume and the job. 
-        You calculate a Match Score (0-100%).
-        If Score < 70%, you mark the job as 'REJECTED'.
-        If Score > 70%, you mark it as 'APPROVED' and list the key selling points.""",
-        tools=[file_tool],
-        llm=llm,
-        verbose=True
-    )
-    
+            role='Data Analyst',
+            goal='Extract structured match data from resume and job.',
+            backstory="""You are a precise data extractor.
+            You DO NOT write paragraphs. You DO NOT write lists.
+            You ONLY output valid JSON.
+            """,
+            tools=[file_tool],
+            llm=llm,
+            verbose=True,
+            max_iter=1,
+            max_execution_time=45,
+            handle_parsing_errors=True
+        )
+
+    # 3. WRITER: The "Cold Email Expert"
+    # Uses a proven framework instead of generic text.
     writer = Agent(
-        role='Candidate Ghostwriter',
-        goal='Draft emails acting AS THE CANDIDATE (First Person Perspective).',
-        backstory="""You are the candidate themselves. You NEVER speak as a third party. 
-        You DO NOT say "I recommend this candidate." 
-        You ALWAYS say "I am writing to apply..." or "My experience with Python..."
-        Your tone is professional, confident, and direct.
-        You sign off as the name found in the resume.""",
-        tools=[gmail_draft],
-        llm=llm,
-        verbose=True
-    )
+            role='Executive Ghostwriter',
+            goal='Draft email based on structured data.',
+            backstory="""You are an automated drafter.
+            You receive two JSON reports.
+            1. Job Data (contains the email).
+            2. Analysis Data (contains the "hook" and "status").
+            
+            If status is 'REJECTED', return "Skipped".
+            If status is 'APPROVED', use the GmailTool to draft the mail.
+            """,
+            tools=[gmail_draft],
+            llm=llm,
+            verbose=True,
+            max_iter=1,              # One shot only
+            max_execution_time=50,
+            handle_parsing_errors=True
+        )
 
+    # --- TASKS (More Complex & Linked) ---
 
-    # 4. Setup Tasks
     task_search = Task(
-        description=f"Search for '{query} '. Find 1 promising job. Return Company Name, job role, description and Email.",
-        expected_output="Job details with Email Address.",
-        agent=scout
-    )
-    
+            description=f"""
+            1. CONSTRUCT A ROBUST QUERY: Do not just search '{query}'. 
+            Instead, use a specific boolean search string to find direct ATS links.
+            Use this format: 'site:greenhouse.io OR site:lever.co OR site:workable.com "{query}"'
+            
+            2. GET DETAILS: Find the first relevant job listing. Extract the Company Name, Role, and URL.
+            
+            3. OUTPUT STRICT JSON ONLY. No text before or after.
+            
+            REQUIRED JSON SCHEMA:
+            {{
+                "company": "Company Name",
+                "role": "Job Title",
+                "url": "https://link-to-job",
+                "email": "actual_email@company.com" OR "insert_email@example.com",
+                "description": "Short summary of the job requirements (max 3 sentences)"
+            }}
+            """,
+            expected_output="A JSON object containing the job details.",
+            agent=scout
+        )
+
     task_analyze = Task(
-        description="""
-        1. Use PDFReadTool to read 'resume.pdf'.
-        2. Compare the resume skills with the job found by the Scout.
-        3. Determine: 'APPROVED' or 'REJECTED'.
-        4. Provide the Logic/Selling Points.
-        """,
-        expected_output="Analysis Report with Decision (APPROVED/REJECTED).",
-        agent=profiler,
-        context=[task_search]
-    )
-    
+            description="""
+            1. Read 'resume.pdf'.
+            2. Parse the JSON OUTPUT provided by the 'Job Data Miner' (Scout) to get the job description.
+            3. OUTPUT A STRICT JSON OBJECT containing your decision.
+            
+            REQUIRED JSON SCHEMA:
+            {
+                "status": "APPROVED" or "REJECTED",
+                "hook_sentence": "I saw you need [Requirement]...",
+                "missing_skills": ["Skill A"]
+            }
+            """,
+            expected_output="A JSON object containing the decision.",
+            agent=profiler,
+            context=[task_search] # This passes the Scout's JSON output here
+        )
+
     task_draft = Task(
-        description="""
-        1. Look at the Analysis Report.
-        2. IF APPROVED: Draft a cold email using GmailDraftTool. 
-        - CRITICAL: Write in the FIRST PERSON ("I", "Me"). 
-        - Say: "I am interested in..." NOT "We represent..."
-        - Use the email found during job search for writing draft
-        - Format: 'email|subject|body'.
-        3. IF REJECTED: Return "Job skipped due to low match."
-        """,
-        expected_output="Draft confirmation or Skip message.",
-        agent=writer,
-        context=[task_analyze]
-    )
+            description="""
+            INPUTS: 
+            - You have the JSON from 'Job Data Miner' (Scout).
+            - You have the JSON from 'Data Analyst' (Profiler).
+            
+            STEPS:
+            1. Check the 'status' field in the Analyst's JSON.
+            - IF "REJECTED": Return "Job skipped: Low Match". STOP HERE.
+            
+            2. IF "APPROVED":
+            - Extract 'email' from the Scout's JSON.
+            - Extract 'hook_sentence' from the Analyst's JSON.
+            - Extract 'company' and 'role' from the Scout's JSON.
+            
+            3. DRAFTING:
+            - SUBJECT: Application for {role} - {company}
+            - BODY: Start immediately with the 'hook_sentence'. Then add 1-2 sentences about looking forward to connecting. Keep it under 100 words.
+            - Signature: "Candidate"
+            
+            4. TOOL ACTION:
+            - Use GmailDraftTool with format: 'email|subject|body'
+            """,
+            expected_output="A confirmation string containing the Draft ID.",
+            agent=writer,
+            context=[task_search, task_analyze] 
+        )
 
 
     # 5. Run Crew
@@ -189,19 +266,69 @@ tab1, tab2 = st.tabs(["⚡ Run Agents", "📬 Inbox Monitor"])
 with tab1:
     col1, col2 = st.columns([2, 1])
     with col1:
-        st.subheader("Active Operation")
-        if st.button("🚀 DEPLOY SQUAD (Start Search)"):
-            with st.status("🤖 Agents Working...", expanded=True) as status:
-                st.write("🔍 Scout is searching the web...")
-                try:
-                    result = run_careerflow_crew(search_query)
-                    status.update(label="✅ Mission Complete!", state="complete", expanded=False)
-                    st.markdown("### 🏁 Final Mission Report")
-                    st.markdown(f"""<div class="report-box">{result}</div>""", unsafe_allow_html=True)
-                    st.success("Check your Gmail 'Drafts' folder!")
-                except Exception as e:
-                    st.error(f"Agent Failure: {str(e)}")
-                    st.stop()
+            st.subheader("Active Mission")
+            
+            # 1. Slider for Batch Size
+            target_count = st.slider("Jobs to Hunt", min_value=1, max_value=5, value=1)
+            
+            # 2. Slider for Safety Delay (User control)
+            safety_delay = st.slider("Safety Delay (Seconds)", min_value=30, max_value=120, value=60, help="Wait time between searches to avoid bot detection.")
+            
+            if st.button("🚀 DEPLOY SQUAD"):
+            # Create a placeholder in the sidebar for live logs
+                with st.sidebar:
+                    st.markdown("### 🧠 Agent Thoughts")
+                    live_log = st.empty()
+                progress_bar = st.progress(0, text="Initializing...")
+                status_box = st.empty()
+                results_log = ""
+                
+                for i in range(target_count):
+                    # --- STEP A: Run the Agent ---
+                    current_job_num = i + 1
+                    status_box.info(f"🤖 HUNTING JOB #{current_job_num} of {target_count}...")
+                    
+                    try:
+                        # Run the Crew Logic
+                        result = run_careerflow_crew(search_query, live_log)
+                        
+                        # Log the result
+                        if "Job skipped" in str(result):
+                            results_log += f"❌ Job #{current_job_num}: REJECTED (Low Match)\n"
+                        else:
+                            results_log += f"✅ Job #{current_job_num}: DRAFTED in Gmail\n"
+                        
+                        # Update the on-screen log immediately
+                        st.toast(f"Job #{current_job_num} Processed!")
+                        
+                    except Exception as e:
+                        st.error(f"Error on Job #{current_job_num}: {e}")
+                        results_log += f"⚠️ Job #{current_job_num}: FAILED ({e})\n"
+
+                    # Update main progress bar
+                    progress_bar.progress((current_job_num) / target_count, text=f"Completed {current_job_num}/{target_count}")
+
+                    # --- STEP B: The Safety Delay (Only if not the last job) ---
+                    if current_job_num < target_count:
+                        with st.spinner(f"❄️ Cooling down for {safety_delay} seconds to evade detection..."):
+                            time_left = safety_delay
+                            # Create a sub-progress bar for the countdown
+                            delay_bar = st.progress(0)
+                            
+                            for t in range(safety_delay):
+                                time.sleep(1)
+                                time_left -= 1
+                                # Update the countdown bar
+                                delay_bar.progress((t + 1) / safety_delay, text=f"Next search in {time_left}s...")
+                            
+                            # Clean up the delay bar
+                            delay_bar.empty()
+
+                # --- FINISH ---
+                status_box.success("✅ Batch Mission Complete!")
+                st.markdown("### 📝 Batch Report")
+                st.markdown(f"""<div class="report-box" style="white-space: pre-wrap;">{results_log}</div>""", unsafe_allow_html=True)
+                st.balloons()
 
     with col2:
         st.info("💡 Keep your resume updated in `my_resume.txt`.")
