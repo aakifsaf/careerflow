@@ -97,6 +97,14 @@ def rank_and_filter_jobs(
             continue
         if "job description" in title_l and "template" in title_l:
             continue
+        # Drop multi-job category/search index pages (e.g. '211 Fresher Jobs', '/role/', '/search/')
+        if re.search(r"\b\d+\s+(?:[a-z/]+\s+){0,4}(?:jobs|vacancies|openings)\b", title_l):
+            continue
+        if any(
+            seg in href_l
+            for seg in ("/role/", "/search/", "naukri.com/", "foundit.in/search")
+        ) and "/job-listings-" not in href_l:
+            continue
 
         specialty_title_hits = sum(
             1 for kw in specialty_keywords if re.search(rf"\b{re.escape(kw)}\b", title_l)
@@ -110,8 +118,11 @@ def rank_and_filter_jobs(
         score = specialty_title_hits * 5 + title_hits * 2 + body_hits
         if phrase and phrase in title_l:
             score += 6
-        if "greenhouse.io" in href_l or "lever.co" in href_l:
-            score += 2
+        if any(
+            pat in href_l
+            for pat in ("greenhouse.io", "lever.co", "ashbyhq.com", "myworkdayjobs.com", "unstop.com/jobs/", "jobcode.in/", "freshersrecruitment.co.in/")
+        ):
+            score += 4
 
         enriched = dict(item)
         enriched["relevance_score"] = str(score)
@@ -129,7 +140,7 @@ def _ddgs_query(boolean_query: str, max_results: int, timelimit: str | None) -> 
 
     raw_results: list[dict[str, str]] = []
     try:
-        with DDGS() as ddgs:
+        with DDGS(timeout=8) as ddgs:
             for item in ddgs.text(boolean_query, **ddgs_kwargs):
                 raw_results.append(
                     {
@@ -179,34 +190,34 @@ def search_ats_jobs(
                 ]
             )
 
-    # Chunk domains into groups of 5 so DuckDuckGo queries stay compact and reliable
-    chunk_size = 5
+    # Chunk domains into groups of 6 and cap to 3 chunks per call for fast responses
+    chunk_size = 6
     domain_chunks = [
         search_domains[i : i + chunk_size] for i in range(0, len(search_domains), chunk_size)
-    ]
+    ][:3]
 
     all_raw: list[dict[str, str]] = []
     seen_hrefs: set[str] = set()
-    per_chunk_limit = max(6, max_results // max(len(domain_chunks), 1) + 4)
+    per_chunk_limit = max(6, max_results // max(len(domain_chunks), 1) + 2)
 
     for chunk in domain_chunks:
         site_clause = f"({' OR '.join(f'site:{d}' for d in chunk)})"
-        chunk_raw = _ddgs_query(f'{site_clause} "{role_terms}"', per_chunk_limit, timelimit)
-        if not chunk_raw:
-            chunk_raw = _ddgs_query(f"{site_clause} {role_terms}", per_chunk_limit, timelimit)
+        chunk_raw = _ddgs_query(f"{site_clause} {role_terms}", per_chunk_limit, timelimit)
         for item in chunk_raw:
             href_norm = item.get("href", "").strip().rstrip("/").lower()
             if href_norm and href_norm not in seen_hrefs:
                 seen_hrefs.add(href_norm)
                 all_raw.append(item)
+        if len(rank_and_filter_jobs(all_raw, query)) >= 5:
+            break
 
     return rank_and_filter_jobs(all_raw, query)
 
 
 @retry(
-    stop=stop_after_attempt(3),
-    wait=wait_exponential(multiplier=1, min=1, max=4),
-    retry=retry_if_exception_type((httpx.TransportError, httpx.TimeoutException)),
+    stop=stop_after_attempt(2),
+    wait=wait_exponential(multiplier=1, min=1, max=2),
+    retry=retry_if_exception_type((httpx.TimeoutException,)),
     reraise=True,
 )
 def _http_get_page(url: str, timeout_s: float) -> httpx.Response:
