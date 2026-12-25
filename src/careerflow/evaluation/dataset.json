@@ -1,0 +1,56 @@
+[
+  {
+    "id": "strong_genai_match",
+    "resume_skills": ["python", "langchain", "rag", "pydantic", "fastapi", "docker", "gemini"],
+    "job_skills": ["python", "langchain", "rag", "pydantic", "fastapi"],
+    "job_description": "Seeking a GenAI Engineer to build production RAG pipelines with Python, LangChain, Pydantic, and FastAPI.",
+    "expected_decision": "APPROVED",
+    "expected_min_score": 80,
+    "expected_max_score": 100
+  },
+  {
+    "id": "strong_backend_python",
+    "resume_skills": ["python", "sql", "fastapi", "docker", "postgresql", "pytest"],
+    "job_skills": ["python", "sql", "fastapi", "postgresql"],
+    "job_description": "Backend Python Engineer building microservices with FastAPI, PostgreSQL, and SQL.",
+    "expected_decision": "APPROVED",
+    "expected_min_score": 78,
+    "expected_max_score": 100
+  },
+  {
+    "id": "borderline_threshold_70",
+    "resume_skills": ["python", "sql", "pandas", "streamlit", "llm", "git", "docker"],
+    "job_skills": ["python", "sql", "streamlit", "llm", "kubernetes", "aws"],
+    "job_description": "AI Application Engineer using Python, SQL, Streamlit, LLMs, AWS, and Kubernetes.",
+    "expected_decision": "APPROVED",
+    "expected_min_score": 68,
+    "expected_max_score": 85
+  },
+  {
+    "id": "mismatch_frontend_react",
+    "resume_skills": ["python", "langchain", "pytorch", "sql"],
+    "job_skills": ["typescript", "react", "nextjs", "css", "graphql"],
+    "job_description": "Senior Frontend Engineer specializing in React, TypeScript, Next.js, GraphQL, and CSS.",
+    "expected_decision": "REJECTED",
+    "expected_min_score": 0,
+    "expected_max_score": 35
+  },
+  {
+    "id": "mismatch_embedded_c",
+    "resume_skills": ["python", "fastapi", "rag", "docker"],
+    "job_skills": ["c", "c++", "rtos", "fpga", "vhdl"],
+    "job_description": "Embedded Firmware Engineer writing bare-metal C/C++ for RTOS and FPGA targets.",
+    "expected_decision": "REJECTED",
+    "expected_min_score": 0,
+    "expected_max_score": 30
+  },
+  {
+    "id": "strong_mlops_llm",
+    "resume_skills": ["python", "docker", "kubernetes", "llm", "mlops", "aws", "pytorch"],
+    "job_skills": ["python", "docker", "kubernetes", "mlops", "aws"],
+    "job_description": "MLOps Engineer deploying LLM inference clusters on AWS EKS with Docker and Python.",
+    "expected_decision": "APPROVED",
+    "expected_min_score": 80,
+    "expected_max_score": 100
+  }
+]

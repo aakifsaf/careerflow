@@ -1,0 +1,53 @@
+[build-system]
+requires = ["setuptools>=68.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "careerflow"
+version = "2.0.0"
+description = "Production-grade multi-agent GenAI system for ATS job discovery, grounded resume-fit scoring, and Gmail outreach."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "crewai>=1.0.0",
+    "langchain-google-genai>=2.0.0",
+    "langchain-core>=0.3.0",
+    "pydantic>=2.7.0",
+    "pydantic-settings>=2.2.0",
+    "email-validator>=2.1.0",
+    "pypdf>=4.0.0",
+    "fpdf2>=2.8.0",
+    "httpx>=0.27.0",
+    "tenacity>=8.2.0",
+    "beautifulsoup4>=4.12.0",
+    "ddgs>=9.0.0",
+    "python-dotenv>=1.0.0",
+    "streamlit>=1.38.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-mock>=3.14.0",
+    "ruff>=0.6.0",
+]
+
+[project.scripts]
+careerflow-eval = "careerflow.evaluation.run_evals:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
